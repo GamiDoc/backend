@@ -119,7 +119,10 @@ table.spec td:first-child { width: 28%; }
 .fb-msg { font-family: var(--serif); font-style: italic; margin-bottom: 5px; }
 .fb table.facts td:first-child { width: 22%; }
 
-.system { border: 1px solid var(--line); border-radius: 5px; margin: 10px 0; break-inside: avoid; }
+/* A long card may continue on the next page (no half-empty pages); its heading stays with its text. */
+.system { border: 1px solid var(--line); border-radius: 5px; margin: 10px 0; }
+.system-head { break-after: avoid; }
+.system .label { break-after: avoid; }
 .system-head { display: flex; justify-content: space-between; background: #f3f5f8; padding: 6px 11px; border-bottom: 1px solid var(--line); border-radius: 5px 5px 0 0; }
 .system-head b { font-size: 10.5pt; }
 .system-id { color: var(--blue); font-size: 8pt; font-family: monospace; }

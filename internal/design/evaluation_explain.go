@@ -86,7 +86,7 @@ func evaluationSkeleton(status Status) (*EvalReportDoc, []EvalHypothesis) {
 
 func generateEvaluationDocument(ctx context.Context, assistant ai.Assistant, status Status) (*EvalReportDoc, error) {
 	doc, hypotheses := evaluationSkeleton(status)
-	system := evaluationSystemPrompt
+	system := evaluationSystemPrompt + "\n\n" + clarityRules
 	languageRule := ""
 	if language := documentLanguage(status); language != "" {
 		languageRule = "\n\nLANGUAGE: write every text in " + language + "; keep goal, method and instrument names as listed."
@@ -235,7 +235,7 @@ func generateEvaluationDocument(ctx context.Context, assistant ai.Assistant, sta
 // evaluationHeader: the project, the design and the evaluation set-up, given to both calls.
 func evaluationHeader(status Status) string {
 	var b strings.Builder
-	if title := strings.TrimSpace(status.Title); title != "" {
+	if title := strings.TrimSpace(status.Title); title != "" && !isPlaceholderTitle(title) {
 		fmt.Fprintf(&b, "PROJECT NAME: %s. Always call the system by this name (not by names that appear in the design text).\n\n", title)
 	}
 	if status.HasContent() || strings.TrimSpace(status.Spark) != "" {
@@ -288,8 +288,21 @@ func mergeEvaluationTexts(doc *EvalReportDoc, hypotheses []EvalHypothesis, first
 		doc.Context = context
 	}
 
+	// A text written for several goals is generic (e.g. one sentence repeated for all):
+	// the goal keeps its catalogue meaning instead.
+	meanings, reasons := map[string]int{}, map[string]int{}
+	for _, goal := range first.Goals {
+		meanings[normalizedText(goal.Meaning)]++
+		reasons[normalizedText(goal.WhyHere)]++
+	}
 	goals := map[string]evalGoalText{}
 	for _, goal := range first.Goals {
+		if meanings[normalizedText(goal.Meaning)] > 1 {
+			goal.Meaning = ""
+		}
+		if reasons[normalizedText(goal.WhyHere)] > 1 {
+			goal.WhyHere = ""
+		}
 		goals[strings.ToUpper(strings.TrimSpace(goal.ID))] = goal
 	}
 	for i := range doc.Goals {
@@ -606,11 +619,15 @@ func askPart(ctx context.Context, assistant ai.Assistant, name, system, user str
 			lastErr = err
 			continue
 		}
+		// The same text under several ids counts once: a weak model may write one
+		// generic sentence for every goal.
 		score := 0
+		seen := map[string]bool{}
 		for _, id := range ids {
 			var body map[string]any
 			_ = json.Unmarshal(raw[id], &body)
-			if text, _ := body[field].(string); usable(text) {
+			if text, _ := body[field].(string); usable(text) && !seen[normalizedText(text)] {
+				seen[normalizedText(text)] = true
 				score++
 			}
 		}
@@ -625,6 +642,11 @@ func askPart(ctx context.Context, assistant ai.Assistant, name, system, user str
 		return nil, lastErr
 	}
 	return best, nil
+}
+
+// normalizedText is a text compared without case, spaces and final punctuation.
+func normalizedText(text string) string {
+	return strings.TrimRight(strings.Join(strings.Fields(strings.ToLower(text)), " "), ".!? ")
 }
 
 // stripNamePrefix removes a leading "Name [Category]:" the model repeats before the text.

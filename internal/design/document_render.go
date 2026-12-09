@@ -27,6 +27,7 @@ var docTemplates = template.Must(template.New("docs").Funcs(template.FuncMap{
 	// Replaced per document (references are numbered in the order they are printed).
 	"cite":         func([]int) string { return "" },
 	"sectionTitle": func(int) string { return "" },
+	"t":            func(text string) string { return text },
 	"chips":        func(values []string) []string { return splitValues(values, true) },
 	"longValues":   func(values []string) []string { return splitValues(values, false) },
 	"join":         func(values []string) string { return strings.Join(values, ", ") },
@@ -61,23 +62,29 @@ type docView struct {
 	AllImages   []docImage
 	// CoverFacts: label/value rows on the cover (UX evaluation report).
 	CoverFacts []ReportFact
+	// Lang is the language of the fixed texts ("en" or "it").
+	Lang string
 }
 
 const aiNote = "Written with AI from the data entered in the GamiDoc Design System. Review it before use."
 const plainNote = "Generated from the data entered in the GamiDoc Design System (without AI explanations)."
+const evaluationAINote = "Written with AI from the UX evaluation and the design entered in GamiDoc. Review it before use."
+const evaluationPlainNote = "Built from the UX evaluation entered in GamiDoc: every choice with its description from the GamiDoc catalog."
 
 // RenderDocumentHTML renders a document (*ReportDoc or *GDDDoc) as a complete HTML page.
 func RenderDocumentHTML(document any, format string, status Status, documentID string, images map[int][]RenderImage, withAI bool) (string, error) {
+	lang := docLanguageCode(status)
 	view := docView{
 		Doc:         document,
 		FormatTitle: ReportFormatTitle(format),
 		DocumentID:  documentID,
-		Date:        time.Now().UTC().Format("2 January 2006"),
+		Date:        formatDocDate(lang, time.Now().UTC()),
 		Note:        aiNote,
 		Spark:       strings.TrimSpace(status.Spark),
 		CSS:         docCSS,
-		Glossary:    buildGlossary(status),
+		Glossary:    translateGlossary(buildGlossary(status), glossaryTranslations(document)),
 		Images:      map[int][]docImage{},
+		Lang:        lang,
 	}
 	if !withAI {
 		view.Note = plainNote
@@ -122,6 +129,7 @@ func RenderDocumentHTML(document any, format string, status Status, documentID s
 		for _, rationale := range doc.Rationale {
 			cited = append(cited, rationale.Refs...)
 		}
+		readableGDDLinks(doc)
 		view.Contents = []string{"Design on one page"}
 		for _, entry := range []struct {
 			name    string
@@ -148,9 +156,19 @@ func RenderDocumentHTML(document any, format string, status Status, documentID s
 		cited = evaluationCited(doc)
 		view.Contents = evaluationContents(doc)
 		view.CoverFacts = evaluationCoverFacts(doc, status.Evaluation, documentID, view.Date)
-		view.Note = "Written with AI from the UX evaluation and the design entered in GamiDoc. Review it before use."
+		for i := range view.CoverFacts {
+			if view.CoverFacts[i].Label == "Scope" {
+				view.CoverFacts[i].Value = scopeText(lang, len(doc.Goals), len(doc.Methods), len(doc.Instrs))
+			}
+			view.CoverFacts[i].Label = translateText(lang, view.CoverFacts[i].Label)
+			if view.CoverFacts[i].Label != translateText(lang, "Scope") {
+				view.CoverFacts[i].Value = translateText(lang, view.CoverFacts[i].Value)
+			}
+		}
+		readableEvaluationLinks(doc)
+		view.Note = evaluationAINote
 		if !withAI {
-			view.Note = "Built from the UX evaluation entered in GamiDoc: every choice with its description from the GamiDoc catalog."
+			view.Note = evaluationPlainNote
 		}
 	default:
 		return "", ErrInvalidReportVersion
@@ -159,6 +177,12 @@ func RenderDocumentHTML(document any, format string, status Status, documentID s
 	view.References = references
 	if _, isGDD := document.(*GDDDoc); !isGDD && len(references) > 0 {
 		view.Contents = append(view.Contents, "References")
+	}
+	// Fixed texts in the language of the document.
+	view.FormatTitle = translateText(lang, view.FormatTitle)
+	view.Note = translateText(lang, view.Note)
+	for i, entry := range view.Contents {
+		view.Contents[i] = translateText(lang, entry)
 	}
 	// The footer names the document, not the project: a long title would wrap over the page
 	// number (the full title is on the cover).
@@ -181,7 +205,8 @@ func RenderDocumentHTML(document any, format string, status Status, documentID s
 			}
 			return " [" + strings.Join(parts, ", ") + "]"
 		},
-		"sectionTitle": sectionTitle,
+		"sectionTitle": func(number int) string { return translateText(lang, sectionTitle(number)) },
+		"t":            func(text string) string { return translateText(lang, text) },
 	})
 
 	var out bytes.Buffer

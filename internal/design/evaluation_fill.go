@@ -262,7 +262,7 @@ func (f *evaluationFiller) ask(ctx context.Context, design Status) (evalFillAnsw
 		system = strings.TrimPrefix(languageRule, "\n\n") + "\n\n" + system
 	}
 	designText := designDataText(design)
-	if name := strings.TrimSpace(design.Title); name != "" {
+	if name := strings.TrimSpace(design.Title); name != "" && !isPlaceholderTitle(name) {
 		designText = "PROJECT NAME: " + name + ". Always call the system by this name.\n\n" + designText
 	}
 	catalogText := "\n\n## Evaluation catalog\n" + catalog.Get().Text()

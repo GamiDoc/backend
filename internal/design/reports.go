@@ -86,6 +86,11 @@ func (r *ReportService) Generate(ctx context.Context, kind string, id string, st
 	if document == nil {
 		document = fallbackDocument(format, status)
 	}
+	if withAI {
+		// The glossary in the language of the design (catalogue definitions are in English).
+		setGlossaryText(document, translateGlossaryWithAI(ctx, r.assistant, status))
+	}
+	polishDocument(document, docLanguageCode(status))
 	title := DesignTitle(status, "")
 	setDocumentTitle(document, title)
 

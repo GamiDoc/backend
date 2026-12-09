@@ -128,15 +128,17 @@ type ReportEvaluationLink struct {
 }
 
 type ReportDoc struct {
-	Title       string                 `json:"title" desc:"the project name, e.g. GreenStep; invent a fitting one if none is given; never the Spark text and never the document type (not 'Design report', not 'Game Design Document')"`
-	Subtitle    string                 `json:"subtitle" desc:"one sentence: what the system is and the behaviour it encourages"`
-	Glance      ReportGlance           `json:"glance"`
-	Loops       DocLoops               `json:"loops"`
-	Sections    []ReportSection        `json:"sections" desc:"one per design section that has content, in order"`
-	Coherence   []ReportCoherence      `json:"coherence" desc:"3-6 rows: where choices support each other, may conflict, or leave something uncovered"`
-	EvalIntro   string                 `json:"evalIntro" desc:"1-2 sentences introducing the link to the evaluation"`
-	Evaluation  []ReportEvaluationLink `json:"evaluation" desc:"3-6 rows"`
-	Assumptions []string               `json:"assumptions" desc:"what the report assumes beyond the entered data; empty if nothing"`
+	Title    string `json:"title" desc:"the project name, e.g. GreenStep; invent a fitting one if none is given; never the Spark text and never the document type (not 'Design report', not 'Game Design Document')"`
+	Subtitle string `json:"subtitle" desc:"one sentence: what the system is and the behaviour it encourages"`
+	// GlossaryText: the glossary in the language of the document (filled after the AI answer).
+	GlossaryText *GlossaryTranslation   `json:"-"`
+	Glance       ReportGlance           `json:"glance"`
+	Loops        DocLoops               `json:"loops"`
+	Sections     []ReportSection        `json:"sections" desc:"one per design section that has content, in order"`
+	Coherence    []ReportCoherence      `json:"coherence" desc:"3-6 rows: where choices support each other, may conflict, or leave something uncovered"`
+	EvalIntro    string                 `json:"evalIntro" desc:"1-2 sentences introducing the link to the evaluation"`
+	Evaluation   []ReportEvaluationLink `json:"evaluation" desc:"3-6 rows"`
+	Assumptions  []string               `json:"assumptions" desc:"what the report assumes beyond the entered data; empty if nothing"`
 }
 
 // ── Format "gdd" ────────────────────────────────────────────────────────────
@@ -154,7 +156,7 @@ type GDDRow struct {
 type GDDPlayerType struct {
 	Type        string `json:"type" desc:"Hexad type(s), e.g. 'Achiever' or 'Free Spirit, Disruptor'"`
 	MotivatedBy string `json:"motivatedBy"`
-	ServedBy    string `json:"servedBy" desc:"the systems (by id) and features that serve this type, or 'Not served in v1'"`
+	ServedBy    string `json:"servedBy" desc:"the systems (id and short name, e.g. SYS-02 Recupero dall'errore) and features that serve this type, or 'Not served in v1'"`
 }
 
 type GDDLoopRow struct {
@@ -198,7 +200,7 @@ type GDDFeedback struct {
 	Moment  string `json:"moment"`
 	Message string `json:"message" desc:"example message"`
 	Channel string `json:"channel" desc:"channel and timing"`
-	Systems string `json:"systems" desc:"system ids, e.g. 'SYS-01, SYS-04'"`
+	Systems string `json:"systems" desc:"system ids, e.g. 'SYS-01, SYS-04' (the names are in the system cards)"`
 }
 
 type GDDRisk struct {
@@ -225,32 +227,34 @@ type GDDTerm struct {
 }
 
 type GDDDoc struct {
-	Title           string           `json:"title" desc:"the project name, e.g. GreenStep; invent a fitting one if none is given; never the Spark text and never the document type (not 'Design report', not 'Game Design Document')"`
-	Subtitle        string           `json:"subtitle" desc:"one sentence: what the game is and the behaviour it encourages"`
-	HighConcept     string           `json:"highConcept" desc:"2 sentences"`
-	Domain          string           `json:"domain"`
-	Players         string           `json:"players" desc:"at most 6 words"`
-	TargetBehaviour string           `json:"targetBehaviour" desc:"at most 8 words"`
-	Modality        string           `json:"modality" desc:"at most 6 words"`
-	Pillars         []GDDPillar      `json:"pillars" desc:"exactly 3 design pillars"`
-	Loops           DocLoops         `json:"loops"`
-	OutOfScope      string           `json:"outOfScope" desc:"what is deliberately left out of v1, 1 sentence; empty if nothing"`
-	PlayerAspects   []GDDRow         `json:"playerAspects" desc:"Who, Gaming experience, Context of use, Constraints"`
-	PlayerTypes     []GDDPlayerType  `json:"playerTypes"`
-	LoopRows        []GDDLoopRow     `json:"loopRows" desc:"the core loop and the long loop"`
-	GlobalRules     []string         `json:"globalRules"`
-	Systems         []GDDSystem      `json:"systems" desc:"one card per game system (mechanic, goal, challenge, level...), 3-8 cards"`
-	Progression     string           `json:"progression" desc:"how progression and rewards work, 2-3 sentences"`
-	Rewards         []GDDReward      `json:"rewards"`
-	Journey         []GDDJourneyStep `json:"journey" desc:"4-7 moments from install to long-term use"`
-	Adaptation      []GDDAdaptation  `json:"adaptation" desc:"adaptation rules from the personalization section; empty if none"`
-	AdaptationNote  string           `json:"adaptationNote" desc:"1 sentence on how changes are applied; empty if none"`
-	Feedback        []GDDFeedback    `json:"feedback"`
-	Technical       []GDDRow         `json:"technical" desc:"area / requirement rows from the technical section; empty if not entered"`
-	Risks           []GDDRisk        `json:"risks"`
-	Metrics         []GDDMetric      `json:"metrics"`
-	Rationale       []GDDRationale   `json:"rationale" desc:"3-6 main choices and why"`
-	Terms           []GDDTerm        `json:"terms" desc:"project-specific terms used in this document (e.g. 'Active member'); empty if none"`
+	Title    string `json:"title" desc:"the project name, e.g. GreenStep; invent a fitting one if none is given; never the Spark text and never the document type (not 'Design report', not 'Game Design Document')"`
+	Subtitle string `json:"subtitle" desc:"one sentence: what the game is and the behaviour it encourages"`
+	// GlossaryText: the glossary in the language of the document (filled after the AI answer).
+	GlossaryText    *GlossaryTranslation `json:"-"`
+	HighConcept     string               `json:"highConcept" desc:"2 sentences"`
+	Domain          string               `json:"domain"`
+	Players         string               `json:"players" desc:"at most 6 words"`
+	TargetBehaviour string               `json:"targetBehaviour" desc:"at most 8 words"`
+	Modality        string               `json:"modality" desc:"at most 6 words"`
+	Pillars         []GDDPillar          `json:"pillars" desc:"exactly 3 design pillars"`
+	Loops           DocLoops             `json:"loops"`
+	OutOfScope      string               `json:"outOfScope" desc:"what is deliberately left out of v1, 1 sentence; empty if nothing"`
+	PlayerAspects   []GDDRow             `json:"playerAspects" desc:"Who, Gaming experience, Context of use, Constraints"`
+	PlayerTypes     []GDDPlayerType      `json:"playerTypes"`
+	LoopRows        []GDDLoopRow         `json:"loopRows" desc:"the core loop and the long loop"`
+	GlobalRules     []string             `json:"globalRules"`
+	Systems         []GDDSystem          `json:"systems" desc:"one card per game system: a group of mechanics that work together; every mechanic entered belongs to one system (usually 6-15 cards)"`
+	Progression     string               `json:"progression" desc:"how progression and rewards work, 2-3 sentences"`
+	Rewards         []GDDReward          `json:"rewards"`
+	Journey         []GDDJourneyStep     `json:"journey" desc:"4-7 moments from install to long-term use"`
+	Adaptation      []GDDAdaptation      `json:"adaptation" desc:"adaptation rules from the personalization section; empty if none"`
+	AdaptationNote  string               `json:"adaptationNote" desc:"1 sentence on how changes are applied; empty if none"`
+	Feedback        []GDDFeedback        `json:"feedback"`
+	Technical       []GDDRow             `json:"technical" desc:"area / requirement rows from the technical section; empty if not entered"`
+	Risks           []GDDRisk            `json:"risks"`
+	Metrics         []GDDMetric          `json:"metrics"`
+	Rationale       []GDDRationale       `json:"rationale" desc:"3-6 main choices and why"`
+	Terms           []GDDTerm            `json:"terms" desc:"project-specific terms used in this document (e.g. 'Active member'); empty if none"`
 }
 
 // ── JSON Schema from the structs ────────────────────────────────────────────

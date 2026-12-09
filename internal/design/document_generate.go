@@ -110,7 +110,8 @@ Rules:
 func formatInstructions(format string) string {
 	if format == ReportFormatGDD {
 		return `Write a Game Design Document organised for reference: the design on one page (high concept, three design pillars, core and long loop), the players and the Hexad types served, the core gameplay with global rules, one card per game system (purpose, rules, values, feedback, risks and safeguards, the GamiDoc fields it comes from), progression and rewards, the player journey, adaptation rules, feedback messages, technical requirements, risks with mitigations, success metrics and the design rationale.
-Number systems SYS-01, SYS-02… and feedback F1, F2…, and use these ids to cross-reference them. Derive systems from the game rules, the game elements and their mechanics, goals, levels, progression, streaks and challenges in the data. Put in "values" only parameters actually entered.`
+Number systems SYS-01, SYS-02… and feedback F1, F2…. Whenever you refer to a system elsewhere (players served, risks, feedback), write its id followed by its short name, e.g. "SYS-03 Punti privati", never a bare list of ids. Derive systems from the game rules, the game elements and their mechanics, goals, levels, progression, streaks and challenges in the data: one system for each group of mechanics that work together, so that every mechanic entered belongs to a system (usually 6-15 systems for a full design). Put in "values" only parameters actually entered.
+Success metrics: give each one a target. When the data has no number, write how and when the target is set (e.g. "baseline in the first two weeks of the pilot, then agreed with the team"), never just "to be defined".`
 	}
 	return `Write a reasoned design report: page one summarises the whole design (who it is for, what we want them to do, what motivates them, how we will know it works, the main risk and how we address it, the core and long loop). Then one section per design section with content: a short summary ("inShort"), key facts, and blocks that explain each group of choices — the options chosen, WHY they fit this project, HOW they show up IN THE DESIGN (one concrete item per choice) and what to WATCH OUT for. In the feedback section, one card per feedback component. Then how the choices fit together (reinforce each other / keep an eye on / not covered) and the link to the evaluation (which evaluation goal and measure tests each risky choice).
 
@@ -220,7 +221,7 @@ func GenerateDocument(ctx context.Context, assistant ai.Assistant, format string
 		return nil, err
 	}
 
-	system := documentSystemPrompt
+	system := documentSystemPrompt + "\n\n" + clarityRules
 	user := designDataText(status) + "\n" + referenceCatalogueText() + "\n" + formatInstructions(format)
 	if format == ReportFormatReport {
 		user += "\n" + requiredSectionsText(status)
