@@ -140,6 +140,12 @@ func (a *OpenAIAssistant) completeWithFormat(ctx context.Context, system string,
 	if a.isOpenRouter() {
 		models = append(models, a.fallbackModels...)
 	}
+	// A retry after a weak answer (WithNextModel) starts from the next model: the same
+	// model tends to give the same answer again.
+	if skip := nextModelSkip(ctx); skip > 0 && len(models) > 1 {
+		skip %= len(models)
+		models = append(append([]string{}, models[skip:]...), models[:skip]...)
+	}
 	// OpenRouter moves to the fallback models only when a model fails, not when it stops
 	// at the token limit: then the request is sent again without that model.
 	var err error

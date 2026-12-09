@@ -42,3 +42,17 @@ func SupportsJSON(assistant Assistant) bool {
 	}
 	return assistant != nil
 }
+
+type nextModelKey struct{}
+
+// WithNextModel asks the assistant to start from its next model (the first fallback),
+// e.g. to retry after the first model gave a weak answer; with no fallback the same model
+// is used. Calls stack: two WithNextModel skip two models.
+func WithNextModel(ctx context.Context) context.Context {
+	return context.WithValue(ctx, nextModelKey{}, nextModelSkip(ctx)+1)
+}
+
+func nextModelSkip(ctx context.Context) int {
+	skip, _ := ctx.Value(nextModelKey{}).(int)
+	return skip
+}

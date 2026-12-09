@@ -229,3 +229,25 @@ func TestTruncatedErrorNamesModelAndTokens(t *testing.T) {
 		t.Fatalf("unexpected error: %v", err)
 	}
 }
+
+func TestWithNextModelStartsFromTheFallback(t *testing.T) {
+	var body map[string]any
+	client := &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
+		data, _ := io.ReadAll(r.Body)
+		_ = json.Unmarshal(data, &body)
+		return &http.Response{
+			StatusCode: 200,
+			Body:       io.NopCloser(strings.NewReader(`{"choices":[{"message":{"role":"assistant","content":"{\"a\":\"b\"}"},"finish_reason":"stop"}]}`)),
+		}, nil
+	})}
+	assistant := NewOpenAIAssistant("https://openrouter.ai/api/v1", "key", "main:free", "json_schema", client).
+		WithFallbackModels([]string{"backup:free"})
+
+	if _, err := assistant.CompleteJSON(WithNextModel(context.Background()), JSONRequest{Name: "test", Schema: testSchema}); err != nil {
+		t.Fatal(err)
+	}
+	models, _ := body["models"].([]any)
+	if len(models) != 2 || models[0] != "backup:free" || models[1] != "main:free" {
+		t.Fatalf("the retry should start from the fallback, got %v", body["models"])
+	}
+}

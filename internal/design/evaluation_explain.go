@@ -597,7 +597,11 @@ func askPart(ctx context.Context, assistant ai.Assistant, name, system, user str
 	bestScore := -1
 	var lastErr error
 	for attempt := 0; attempt < 2; attempt++ {
-		raw, err := askByKeys(ctx, assistant, name, system, user, keys)
+		attemptCtx := ctx
+		if attempt > 0 {
+			attemptCtx = ai.WithNextModel(ctx) // the same model tends to repeat a weak answer
+		}
+		raw, err := askByKeys(attemptCtx, assistant, name, system, user, keys)
 		if err != nil {
 			lastErr = err
 			continue

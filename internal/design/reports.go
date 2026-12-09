@@ -56,7 +56,13 @@ func (r *ReportService) Generate(ctx context.Context, kind string, id string, st
 		var thin *ReportDoc
 		// A thin report (blocks without explanations) is asked again once.
 		for attempt := 1; attempt <= 2 && document == nil; attempt++ {
-			generated, err := GenerateDocument(ctx, r.assistant, format, status)
+			attemptCtx := ctx
+			if attempt > 1 {
+				// The retry starts from the fallback model: the same model tends to
+				// answer the same way (e.g. every field "none").
+				attemptCtx = ai.WithNextModel(ctx)
+			}
+			generated, err := GenerateDocument(attemptCtx, r.assistant, format, status)
 			if err != nil {
 				logger.Error("document generation failed", "attempt", attempt, "error", err)
 				if errors.Is(err, ErrInvalidDocument) {
