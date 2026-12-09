@@ -42,6 +42,8 @@ type Dependencies struct {
 	PDFBaseURL         string
 	MaxBodyBytes       int64
 	CORSAllowedOrigins []string
+	// StorageKeepAlive serves GET /health/storage (nil: the check answers 503).
+	StorageKeepAlive *StorageKeepAlive
 }
 
 type healthResponse struct {
@@ -73,6 +75,8 @@ func NewRouter(deps Dependencies) http.Handler {
 			Status: "ok",
 		})
 	})
+
+	r.Get("/health/storage", storageHealthHandler(deps))
 
 	r.Get("/ready", func(w http.ResponseWriter, r *http.Request) {
 		ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)

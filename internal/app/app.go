@@ -109,6 +109,17 @@ func New(cfg config.Config) (*App, error) {
 		return nil, err
 	}
 	projectService.WithPDFCleaner(store)
+	// Keeps a free Supabase project active: GET /health/storage (called every day by an
+	// external scheduler) and one touch at startup, since the first call after Render's
+	// idle sleep may time out before the backend answers.
+	storageKeepAlive := apphttp.NewStorageKeepAlive(store)
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+		defer cancel()
+		if _, err := storageKeepAlive.Touch(ctx); err != nil {
+			logger.Warn("storage keep-alive at startup failed", "error", err)
+		}
+	}()
 	authService.WithFileCleanup(userRepository, store)
 
 	m, err := bootstrap.NewMailer(cfg)
@@ -204,6 +215,7 @@ func New(cfg config.Config) (*App, error) {
 		PDFBaseURL:         cfg.ObjectStoragePublicBaseURL,
 		MaxBodyBytes:       cfg.HTTPMaxBodyBytes,
 		CORSAllowedOrigins: cfg.CORSAllowedOrigins,
+		StorageKeepAlive:   storageKeepAlive,
 	})
 
 	summary := cfg.SafeSummary()
