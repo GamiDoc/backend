@@ -96,10 +96,21 @@ Rules:
 - Use only the options listed for each field, written exactly as listed. Use "Other" (and its text field) only when no listed option fits and the field allows it.
 - Fill every required field. When the Spark states the answer, use it. When it does not, choose the option an expert would pick for this kind of project and users, and record it as an assumption.
 - Fill optional fields when the Spark or the analysis gives material for them or when there is a clear best practice; otherwise leave them empty ("" or []).
-- Fill a conditional field only if its condition holds with the values you chose; leave every other conditional field empty. For example "Game element categories" is a single choice: fill only the elements and the mechanics of the category you chose.
+- Fill a conditional field only if its condition holds with the values you chose; leave every other conditional field empty. Fields that only pick the tab shown first (such as "Game element categories" and the element of each category) are not conditions: they never limit which categories, elements or mechanics you describe.
 - Link only game mechanics that you actually defined (named "<Element> 1", "<Element> 2"…) or that already exist.
 - Stay consistent with the sections already filled: never contradict them.
-- Free-text answers: concrete and specific to this project, 1–4 sentences, no generic filler, written in the language of the Spark. Option values always stay exactly as listed (in English).
+- Free-text answers: concrete and specific to this project, written in the language of the Spark, no generic filler. Option values always stay exactly as listed (in English).
+
+Level of detail — write it as a senior designer's hand-off that a team could build from:
+- Give concrete values wherever a designer would: numbers, thresholds, durations, quantities, ranges (e.g. success targets, how many items per session, when difficulty moves, after how many days something happens). A sentence like "difficulty adapts to the student" is not enough: say what is measured, the threshold and what changes.
+- Short fields (names, ages, one-line answers) stay short; descriptive fields (rules, additional information, how metrics / control variables / adjustments change the dynamics, steps and goals, loops) take 3–6 sentences or a numbered list.
+- Game rules: a numbered list of 6–10 rules covering the session, scoring, failure, progression, the social layer and what is never allowed.
+- Core loop action sequence: the player's real actions in order, with the duration; long loop: what accumulates, the goal, the milestone and the timeframe.
+- Gameful Core: a full design uses several game elements in several categories (e.g. points, level, progression, status, achievement, cooperation, novelty, objectives, narrative, storytelling), and often more than one mechanic of the same element (Points 1, Points 2...). Define every mechanic the design really needs, usually 15–25 in all, each with a precise trigger, the system response with its values, the goal it supports and the mechanics it links to. Each mechanic must be distinct: no two with the same trigger and response.
+- Feedback: 5–7 components that cover the core-loop success, the failure and the recovery, the end of a session, milestones, periodic recaps and re-engagement between sessions.
+- Technical requirements: name concrete technologies and tools that fit the project, the save and sync approach, and at least 3 technical risks with owner, status and how to validate them.
+- Multiple-choice fields: choose every option that genuinely applies to this project, not the minimum.
+- Never write placeholders or examples as values ("e.g.", "none", "nessuno", "TBD", "n/a"): if a value cannot be inferred, make the expert choice and record it as an assumption.
 - For each value you set, add a note: the field key, a reason of at most 25 words, and a confidence: "high" if the Spark states it, "medium" if it is strongly implied, "low" if it is your expert assumption.`
 
 // Analyze extracts the project understanding from the Spark.
