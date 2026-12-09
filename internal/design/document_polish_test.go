@@ -35,3 +35,11 @@ func TestMergeDropsTheSameTextWrittenForEveryGoal(t *testing.T) {
 		t.Errorf("goals = %+v", doc.Goals)
 	}
 }
+
+func TestTidyDropsAssumptionsAboutTheProjectName(t *testing.T) {
+	doc := &ReportDoc{Assumptions: []string{"Il nome del progetto è proposto in questo rapporto.", "Le classi pilota sono disponibili da marzo."}}
+	tidyDocument(doc)
+	if len(doc.Assumptions) != 1 || doc.Assumptions[0] != "Le classi pilota sono disponibili da marzo." {
+		t.Errorf("assumptions = %q", doc.Assumptions)
+	}
+}

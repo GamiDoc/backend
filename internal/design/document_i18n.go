@@ -52,6 +52,7 @@ var italianText = map[string]string{
 	"LONG LOOP":                    "CICLO LUNGO",
 	"In short.":                    "In breve.",
 	"Why":                          "Perché",
+	"What it means":                "Cosa significa",
 	"In the design":                "Nel design",
 	"Watch out.":                   "Attenzione.",
 	"When":                         "Quando",

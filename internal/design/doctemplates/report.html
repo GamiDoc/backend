@@ -80,6 +80,7 @@
         <div class="block-title">{{.Title}}{{if and .Term (ne .Term .Title)}} <span class="term">({{.Term}})</span>{{end}}</div>
         {{with chips .Values}}<div class="chips">{{range .}}<span class="chip">{{.}}</span>{{end}}</div>{{end}}
         {{range longValues .Values}}<p class="value-text">{{.}}</p>{{end}}
+        {{if .Meaning}}<div class="label">{{t "What it means"}}</div><p class="serif">{{.Meaning}}</p>{{end}}
         {{if .Why}}<div class="label">{{t "Why"}}</div><p class="serif">{{.Why}}{{cite .Refs}}</p>{{end}}
         {{if .InTheDesign}}<div class="label">{{t "In the design"}}</div>
             {{if .Numbered}}<ol class="serif">{{range .InTheDesign}}<li>{{.}}</li>{{end}}</ol>

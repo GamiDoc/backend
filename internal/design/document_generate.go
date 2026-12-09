@@ -113,14 +113,17 @@ func formatInstructions(format string) string {
 Number systems SYS-01, SYS-02… and feedback F1, F2…. Whenever you refer to a system elsewhere (players served, risks, feedback), write its id followed by its short name, e.g. "SYS-03 Punti privati", never a bare list of ids. Derive systems from the game rules, the game elements and their mechanics, goals, levels, progression, streaks and challenges in the data: one system for each group of mechanics that work together, so that every mechanic entered belongs to a system (usually 6-15 systems for a full design). Put in "values" only parameters actually entered.
 Success metrics: give each one a target. When the data has no number, write how and when the target is set (e.g. "baseline in the first two weeks of the pilot, then agreed with the team"), never just "to be defined".`
 	}
-	return `Write a reasoned design report: page one summarises the whole design (who it is for, what we want them to do, what motivates them, how we will know it works, the main risk and how we address it, the core and long loop). Then one section per design section with content: a short summary ("inShort"), key facts, and blocks that explain each group of choices — the options chosen, WHY they fit this project, HOW they show up IN THE DESIGN (one concrete item per choice) and what to WATCH OUT for. In the feedback section, one card per feedback component. Then how the choices fit together (reinforce each other / keep an eye on / not covered) and the link to the evaluation (which evaluation goal and measure tests each risky choice).
+	return `Write a reasoned design report: page one summarises the whole design (who it is for, what we want them to do, what motivates them, how we will know it works, the main risk and how we address it, the core and long loop). Then one section per design section with content: an introduction ("inShort"), key facts, and blocks that explain each group of choices — the options chosen, what they MEAN, WHY they fit this project, HOW they show up IN THE DESIGN (one concrete item per choice) and what to WATCH OUT for.
+The report is read by people who did not take part in the design (supervisors, partners, reviewers): it must explain, not just list. Be generous with explanations, while keeping each sentence short and clear. In the feedback section, one card per feedback component. Then how the choices fit together (reinforce each other / keep an eye on / not covered) and the link to the evaluation (which evaluation goal and measure tests each risky choice).
 
 Each field in the data is marked [choice] (options picked from a list), [text] (free text) or [list item].
 The blocks are the core of the report and must be complete. For EVERY [choice] field (or group of related [choice] fields) entered in a section (for example Constraints, Onboarding methods, Retention anchors, Drop-out risks, Goal types, User types, personalization, game elements, progression, modality and timing, platforms) write one block with:
 - "values": the options chosen, exactly as entered;
-- "why": 2-4 sentences explaining why these choices fit this project and its users;
-- "inTheDesign": one concrete item per chosen option, saying how it shows up in this design;
-- "watchOut": the main risk or caveat, when there is one.
+- "meaning": 2-3 sentences saying in plain words what these options are, for a reader who does not know game design or psychology;
+- "why": 4-6 sentences explaining why these choices fit this project: link them to its users, its aim and, where it helps, to the theory in the reference catalogue (ids in "refs");
+- "inTheDesign": one item per chosen option, 1-2 sentences each, with a concrete example of what the user sees or does in this design;
+- "watchOut": the main risk or caveat and how the design handles it, 2-3 sentences, when there is one.
+"why" explains the reasons; it must not repeat the items of "inTheDesign".
 A block with only a title is useless: never leave values, why and inTheDesign empty.
 Do NOT make blocks for [text] fields: put short ones (aim, users, age, experience) in "facts" and use the others inside the explanations. Keep the report focused: at most 6 blocks per section.
 Never write citation numbers like [3] in the text: put reference ids only in "refs".`
@@ -332,12 +335,14 @@ func tidyDocument(document any) {
 	case *ReportDoc:
 		fixTitle(&doc.Title, &doc.Subtitle)
 		tidyLoops(&doc.Loops)
+		doc.Assumptions = withoutNameAssumptions(doc.Assumptions)
 		for i := range doc.Sections {
 			for j := range doc.Sections[i].Blocks {
 				block := &doc.Sections[i].Blocks[j]
 				if identifierTerm.MatchString(block.Term) {
 					block.Term = "" // an internal key (e.g. "performance_session"), not a field name
 				}
+				block.Meaning, block.Refs = extractCitations(block.Meaning, block.Refs)
 				block.Why, block.Refs = extractCitations(block.Why, block.Refs)
 				block.WatchOut, block.Refs = extractCitations(block.WatchOut, block.Refs)
 			}
@@ -658,3 +663,17 @@ var loopWord = regexp.MustCompile(`(?i)^\s*(?:core|long)?\s*loop\s*[:·—–\-]
 
 // stepNumber matches a step number at the start of a step title.
 var stepNumber = regexp.MustCompile(`(?i)^\s*(?:(?:step|passo|fase)\s*)?\d+\s*[.:)·—–\-]\s*`)
+
+// nameAssumption matches an assumption about the project name: the name on the documents
+// is the one set by the user, not one the model proposes.
+var nameAssumption = regexp.MustCompile(`(?i)\b(project name|name of the project|nome del progetto|nome al progetto|nome per il progetto)\b`)
+
+func withoutNameAssumptions(assumptions []string) []string {
+	var kept []string
+	for _, assumption := range assumptions {
+		if !nameAssumption.MatchString(assumption) {
+			kept = append(kept, assumption)
+		}
+	}
+	return kept
+}

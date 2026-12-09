@@ -87,10 +87,11 @@ type ReportBlock struct {
 	Title       string   `json:"title" desc:"plain-language title, e.g. 'What brings users back'"`
 	Term        string   `json:"term" desc:"the GamiDoc field name, shown in brackets, e.g. 'Retention anchors'; empty if same as title"`
 	Values      []string `json:"values" desc:"the options chosen in the design, exactly as entered"`
-	Why         string   `json:"why" desc:"why these choices fit this project, 2-4 sentences"`
-	InTheDesign []string `json:"inTheDesign" desc:"how each choice shows up concretely in the design, one item per choice"`
+	Meaning     string   `json:"meaning" desc:"what these options mean, in plain words for a reader who does not know game design or psychology, 2-3 sentences"`
+	Why         string   `json:"why" desc:"why these choices fit this project, 4-6 sentences linking them to its users, its aim and the theory behind them"`
+	InTheDesign []string `json:"inTheDesign" desc:"how each choice shows up concretely in the design, one item per choice, 1-2 sentences each with an example of what the user sees or does"`
 	Numbered    bool     `json:"numbered" desc:"true if inTheDesign is an ordered sequence of steps"`
-	WatchOut    string   `json:"watchOut" desc:"a risk or caveat to keep in mind, 1-2 sentences; empty if none"`
+	WatchOut    string   `json:"watchOut" desc:"the main risk or caveat and how the design handles it, 2-3 sentences; empty if none"`
 	Refs        []int    `json:"refs" desc:"ids of references from the catalogue supporting why/watchOut; empty if none"`
 }
 
@@ -102,13 +103,13 @@ type ReportFeedback struct {
 	Type        string `json:"type"`
 	Channel     string `json:"channel"`
 	GameElement string `json:"gameElement"`
-	WhyThisWay  string `json:"whyThisWay" desc:"1-2 sentences"`
+	WhyThisWay  string `json:"whyThisWay" desc:"why the message is built this way for these users, 2-3 sentences"`
 	Technical   string `json:"technical" desc:"1 sentence; empty if not entered"`
 }
 
 type ReportSection struct {
 	Number   int              `json:"number" desc:"the design section number, 1-6"`
-	InShort  string           `json:"inShort" desc:"1-2 sentences summarising the section"`
+	InShort  string           `json:"inShort" desc:"3-5 sentences introducing the section: what this part of the design decides, its main choices and why they matter for these users"`
 	Facts    []ReportFact     `json:"facts" desc:"short label/value facts of the section (e.g. Domain, Aim, Users; levels of emotional dynamics)"`
 	Blocks   []ReportBlock    `json:"blocks"`
 	Feedback []ReportFeedback `json:"feedback" desc:"only in the feedback section: one card per feedback component; empty elsewhere"`
@@ -118,7 +119,7 @@ type ReportSection struct {
 type ReportCoherence struct {
 	Outcome  string `json:"outcome" enum:"Reinforce each other|Keep an eye on|Not covered"`
 	Choices  string `json:"choices" desc:"the choices involved, from different sections"`
-	Handling string `json:"handling" desc:"how it is handled, 1 sentence"`
+	Handling string `json:"handling" desc:"how it is handled and why, 2-3 sentences"`
 }
 
 type ReportEvaluationLink struct {
@@ -138,7 +139,7 @@ type ReportDoc struct {
 	Coherence    []ReportCoherence      `json:"coherence" desc:"3-6 rows: where choices support each other, may conflict, or leave something uncovered"`
 	EvalIntro    string                 `json:"evalIntro" desc:"1-2 sentences introducing the link to the evaluation"`
 	Evaluation   []ReportEvaluationLink `json:"evaluation" desc:"3-6 rows"`
-	Assumptions  []string               `json:"assumptions" desc:"what the report assumes beyond the entered data; empty if nothing"`
+	Assumptions  []string               `json:"assumptions" desc:"what the report assumes beyond the entered data, never about the project name; empty if nothing"`
 }
 
 // ── Format "gdd" ────────────────────────────────────────────────────────────
