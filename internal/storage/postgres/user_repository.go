@@ -163,3 +163,30 @@ func (r *UserRepository) StoredFiles(ctx context.Context, id string) ([]string, 
 	}
 	return files, designs, rows.Err()
 }
+
+// FindByGoogleSub returns the user linked to a Google account.
+func (r *UserRepository) FindByGoogleSub(ctx context.Context, sub string) (user.User, error) {
+	row := r.db.sql.QueryRowContext(ctx,
+		`SELECT id, email, password_hash, created_at, email_verified_at FROM users WHERE google_sub = $1`, sub)
+	var found user.User
+	if err := row.Scan(&found.ID, &found.Email, &found.PasswordHash, &found.CreatedAt, &found.EmailVerifiedAt); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return user.User{}, user.ErrUserNotFound
+		}
+		return user.User{}, err
+	}
+	return found, nil
+}
+
+// LinkGoogle links a Google account to the user; Google confirmed the email address.
+func (r *UserRepository) LinkGoogle(ctx context.Context, id, sub string) error {
+	result, err := r.db.sql.ExecContext(ctx,
+		`UPDATE users SET google_sub = $2, email_verified_at = COALESCE(email_verified_at, NOW()) WHERE id = $1`, id, sub)
+	if err != nil {
+		return err
+	}
+	if rows, err := result.RowsAffected(); err == nil && rows == 0 {
+		return user.ErrUserNotFound
+	}
+	return nil
+}

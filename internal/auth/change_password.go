@@ -18,7 +18,8 @@ func (s *Service) ChangePassword(ctx context.Context, userID, current, next, kee
 	if err != nil {
 		return err
 	}
-	if bcrypt.CompareHashAndPassword([]byte(found.PasswordHash), []byte(current)) != nil {
+	// A user who signs in only with Google has no password yet: they set one.
+	if found.HasPassword() && bcrypt.CompareHashAndPassword([]byte(found.PasswordHash), []byte(current)) != nil {
 		return ErrInvalidCredentials
 	}
 	if err := ValidatePassword(next); err != nil {

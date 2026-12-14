@@ -18,6 +18,33 @@ type fakeUserRepository struct {
 	createErr      error
 	findByEmailErr error
 	createCalls    int
+	googleSubs     map[string]string // google sub -> user id
+}
+
+func (r *fakeUserRepository) FindByGoogleSub(ctx context.Context, sub string) (user.User, error) {
+	id, ok := r.googleSubs[sub]
+	if !ok {
+		return user.User{}, user.ErrUserNotFound
+	}
+	return r.usersByID[id], nil
+}
+
+func (r *fakeUserRepository) LinkGoogle(ctx context.Context, id, sub string) error {
+	u, ok := r.usersByID[id]
+	if !ok {
+		return user.ErrUserNotFound
+	}
+	if r.googleSubs == nil {
+		r.googleSubs = map[string]string{}
+	}
+	r.googleSubs[sub] = id
+	if u.EmailVerifiedAt == nil {
+		now := time.Now()
+		u.EmailVerifiedAt = &now
+	}
+	r.usersByID[id] = u
+	r.usersByEmail[u.Email] = u
+	return nil
 }
 
 func (r *fakeUserRepository) Create(ctx context.Context, input user.User) (user.User, error) {

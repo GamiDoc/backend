@@ -29,7 +29,8 @@ func (s *Service) WithFileCleanup(files AccountFiles, store FileStore) *Service 
 	return s
 }
 
-// DeleteAccount removes the account after checking the password: the user, their
+// DeleteAccount removes the account after checking the password (the email address for a
+// user without password): the user, their
 // projects with designs, evaluations and documents, and the stored files. The current
 // session is closed.
 func (s *Service) DeleteAccount(ctx context.Context, userID, password, accessToken, refreshToken string) error {
@@ -37,7 +38,13 @@ func (s *Service) DeleteAccount(ctx context.Context, userID, password, accessTok
 	if err != nil {
 		return err
 	}
-	if bcrypt.CompareHashAndPassword([]byte(found.PasswordHash), []byte(password)) != nil {
+	// Confirmed with the password, or with the email address for a user without one
+	// (Google sign-in only).
+	if found.HasPassword() {
+		if bcrypt.CompareHashAndPassword([]byte(found.PasswordHash), []byte(password)) != nil {
+			return ErrInvalidCredentials
+		}
+	} else if !strings.EqualFold(strings.TrimSpace(password), found.Email) {
 		return ErrInvalidCredentials
 	}
 

@@ -41,6 +41,8 @@ func (h *Handler) Routes() chi.Router {
 	r.Post("/login", h.login)
 	r.Post("/refresh", h.refresh)
 	r.Post("/logout", h.logout)
+	r.Get("/google/config", h.googleConfig)
+	r.Post("/google", h.googleLogin)
 	r.Post("/verify-email", h.verifyEmail)
 	r.Post("/resend-verification", h.resendVerification)
 	r.Post("/forgot-password", h.forgotPassword)
@@ -303,6 +305,8 @@ func (h *Handler) writeAuth(w http.ResponseWriter, result AuthResult) {
 
 type deleteAccountInput struct {
 	Password string `json:"password"`
+	// Email confirms the deletion for a user without password (Google sign-in only).
+	Email string `json:"email"`
 }
 
 // deleteAccount removes the logged-in user's account and everything in it, after
@@ -329,7 +333,11 @@ func (h *Handler) deleteAccount(w http.ResponseWriter, r *http.Request) {
 		refreshToken = cookie.Value
 	}
 
-	if err := h.service.DeleteAccount(r.Context(), userID, input.Password, accessToken, refreshToken); err != nil {
+	confirmation := input.Password
+	if confirmation == "" {
+		confirmation = input.Email
+	}
+	if err := h.service.DeleteAccount(r.Context(), userID, confirmation, accessToken, refreshToken); err != nil {
 		switch {
 		case errors.Is(err, ErrInvalidCredentials):
 			// 403, not 401: the client would take a 401 for an expired session.
@@ -390,4 +398,36 @@ func refreshCookieValue(r *http.Request) string {
 		return cookie.Value
 	}
 	return ""
+}
+
+// googleConfig tells the client whether to show "Sign in with Google", and its client id.
+func (h *Handler) googleConfig(w http.ResponseWriter, r *http.Request) {
+	response.WriteJSON(w, http.StatusOK, map[string]any{"client_id": h.service.GoogleClientID()})
+}
+
+type googleLoginInput struct {
+	Credential string `json:"credential"`
+}
+
+// googleLogin signs in (or up) with the ID token given by Google Identity Services.
+func (h *Handler) googleLogin(w http.ResponseWriter, r *http.Request) {
+	var input googleLoginInput
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 16<<10)).Decode(&input); err != nil || input.Credential == "" {
+		response.WriteError(w, http.StatusBadRequest, "INVALID_INPUT", "Invalid request body", nil)
+		return
+	}
+	result, err := h.service.LoginWithGoogle(r.Context(), input.Credential)
+	switch {
+	case err == nil:
+		h.writeAuth(w, result)
+	case errors.Is(err, ErrGoogleDisabled):
+		response.WriteError(w, http.StatusNotFound, "GOOGLE_DISABLED", "Sign in with Google is not available", nil)
+	case errors.Is(err, ErrGoogleUnverified):
+		response.WriteError(w, http.StatusForbidden, "GOOGLE_EMAIL_UNVERIFIED", "Your Google account email is not verified", nil)
+	case errors.Is(err, ErrGoogleToken):
+		// 400, not 401: the client would take a 401 for an expired session.
+		response.WriteError(w, http.StatusBadRequest, "INVALID_GOOGLE_TOKEN", "Google sign-in failed: try again", nil)
+	default:
+		response.WriteError(w, http.StatusInternalServerError, "INTERNAL_SERVER_ERROR", "Internal server error", nil)
+	}
 }

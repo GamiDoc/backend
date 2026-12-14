@@ -28,6 +28,8 @@ type Service struct {
 	// files and store: optional, to delete the stored files with the account.
 	files AccountFiles
 	store FileStore
+	// google: nil when Google sign-in is off.
+	google *GoogleVerifier
 }
 
 type RegisterInput struct {

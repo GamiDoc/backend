@@ -93,6 +93,8 @@ type Config struct {
 	AIKeyEncryptionSecret string
 	// AIUserModels: comma-separated models a user may pick for their own key (default AIModel).
 	AIUserModels []string
+	// GoogleClientID enables "Sign in with Google" (OAuth web client id; empty: off).
+	GoogleClientID string
 }
 
 func Load() Config {
@@ -158,6 +160,7 @@ func Load() Config {
 		AIPrefillMode:                  strings.ToLower(strings.TrimSpace(getEnv("AI_PREFILL_MODE", "sections"))),
 		AIKeyEncryptionSecret:          getEnv("AI_KEY_ENCRYPTION_SECRET", ""),
 		AIUserModels:                   getEnvCSV("AI_USER_MODELS", nil),
+		GoogleClientID:                 getEnv("GOOGLE_CLIENT_ID", ""),
 	}
 }
 

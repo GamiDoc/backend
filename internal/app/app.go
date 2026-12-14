@@ -89,7 +89,8 @@ func New(cfg config.Config) (*App, error) {
 	secureCookie := strings.EqualFold(strings.TrimSpace(cfg.AppEnv), "production")
 
 	userRepository := postgres.NewUserRepository(pg)
-	authService := auth.NewService(userRepository, tokenManager, refreshStore, tokenBlacklist)
+	authService := auth.NewService(userRepository, tokenManager, refreshStore, tokenBlacklist).
+		WithGoogle(auth.NewGoogleVerifier(cfg.GoogleClientID))
 	authHandler := auth.NewHandler(authService, tokenManager, tokenBlacklist, cfg.RefreshTokenTTL, secureCookie)
 
 	projectRepository := postgres.NewProjectRepository(pg)
