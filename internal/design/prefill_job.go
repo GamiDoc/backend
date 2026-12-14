@@ -7,6 +7,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/gamidoc/backend/internal/ai"
 	"github.com/google/uuid"
 )
 
@@ -74,8 +75,9 @@ func (r *prefillRunner) isRunning(o owner, id string) bool {
 
 // prepare registers a new job for the owner, cancelling the one still running, and returns
 // the state to store before the job starts. Call it with the owner lock held.
-func (r *prefillRunner) prepare(o owner) (*PrefillState, context.Context) {
-	ctx, cancel := context.WithTimeout(context.Background(), r.timeout)
+func (r *prefillRunner) prepare(parent context.Context, o owner) (*PrefillState, context.Context) {
+	// The job outlives the request but keeps its values (the user's own AI key).
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(parent), r.timeout)
 	id := uuid.NewString()
 
 	r.mu.Lock()
@@ -145,7 +147,7 @@ func (r *prefillRunner) runSingle(ctx context.Context, o owner, jobID string, sp
 		if ctx.Err() != nil {
 			r.finish(o, jobID, PrefillStateFailed, "interrupted")
 		} else {
-			r.finish(o, jobID, PrefillStateFailed, "the AI could not draft the design")
+			r.finish(o, jobID, PrefillStateFailed, failureMessage(err, "the AI could not draft the design"))
 		}
 		return
 	}
@@ -205,7 +207,7 @@ func (r *prefillRunner) runSections(ctx context.Context, o owner, jobID string, 
 	analysis, err := r.prefiller.Analyze(ctx, spark)
 	if err != nil {
 		logger.Error("prefill analysis failed", "error", err)
-		r.finish(o, jobID, PrefillStateFailed, "analysis failed")
+		r.finish(o, jobID, PrefillStateFailed, failureMessage(err, "analysis failed"))
 		return
 	}
 	if !r.update(o, jobID, func(status *Status) {
@@ -379,4 +381,13 @@ func (l *ownerLocks) lock(key string) func() {
 		}
 		l.mu.Unlock()
 	}
+}
+
+// failureMessage is the text of a failed AI job: the problem with the user's own key when
+// that is the cause, else fallback.
+func failureMessage(err error, fallback string) string {
+	if message := ai.OwnKeyMessage(err); message != "" {
+		return message
+	}
+	return fallback
 }

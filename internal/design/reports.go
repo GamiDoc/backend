@@ -65,6 +65,10 @@ func (r *ReportService) Generate(ctx context.Context, kind string, id string, st
 			generated, err := GenerateDocument(attemptCtx, r.assistant, format, status)
 			if err != nil {
 				logger.Error("document generation failed", "attempt", attempt, "error", err)
+				if ai.UsesOwnKey(err) {
+					// The user's own key failed: say so instead of a document without AI.
+					return Report{}, err
+				}
 				if errors.Is(err, ErrInvalidDocument) {
 					continue // an off-topic answer: asked once more
 				}

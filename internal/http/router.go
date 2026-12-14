@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/gamidoc/backend/internal/activity"
+	"github.com/gamidoc/backend/internal/aikey"
 	"github.com/gamidoc/backend/internal/design"
 	appmiddleware "github.com/gamidoc/backend/internal/http/middleware"
 	"github.com/gamidoc/backend/internal/http/response"
@@ -39,6 +40,8 @@ type Dependencies struct {
 	SessionHandler     *session.Handler
 	DesignHandler      *design.Handler
 	PDFHandler         *pdf.Handler
+	// AIKeys: the users' own AI keys (nil: not available).
+	AIKeys *aikey.Service
 	PDFBaseURL         string
 	MaxBodyBytes       int64
 	CORSAllowedOrigins []string
@@ -69,6 +72,9 @@ func NewRouter(deps Dependencies) http.Handler {
 	r.Use(appmiddleware.Activity(deps.ActivityRecorder, deps.TokenManager, deps.Logger))
 	r.Use(appmiddleware.CORS(deps.CORSAllowedOrigins))
 	r.Use(appmiddleware.BodyLimit(deps.MaxBodyBytes, design.IsImageUpload))
+	if deps.AIKeys != nil {
+		r.Use(aikey.Middleware(deps.AIKeys))
+	}
 
 	r.Get("/health", func(w http.ResponseWriter, r *http.Request) {
 		response.WriteJSON(w, http.StatusOK, healthResponse{
@@ -130,6 +136,10 @@ func NewRouter(deps Dependencies) http.Handler {
 
 		if deps.AuthHandler != nil {
 			r.Mount("/auth", deps.AuthHandler)
+		}
+
+		if deps.AIKeys != nil {
+			r.With(appmiddleware.RequireAuth(deps.TokenManager, deps.TokenBlacklist)).Mount("/account/ai-key", aikey.NewHandler(deps.AIKeys).Routes())
 		}
 
 		if deps.ActivityHandler != nil {

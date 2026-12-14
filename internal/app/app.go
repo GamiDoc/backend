@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -11,6 +12,7 @@ import (
 
 	"github.com/gamidoc/backend/config"
 	"github.com/gamidoc/backend/internal/activity"
+	"github.com/gamidoc/backend/internal/aikey"
 	"github.com/gamidoc/backend/internal/auth"
 	"github.com/gamidoc/backend/internal/bootstrap"
 	"github.com/gamidoc/backend/internal/design"
@@ -163,6 +165,26 @@ func New(cfg config.Config) (*App, error) {
 		return nil, err
 	}
 
+	// Users' own OpenRouter keys, stored encrypted; without the secret they are disabled.
+	keyCipher, err := aikey.NewCipher(cfg.AIKeyEncryptionSecret)
+	if err != nil {
+		if !errors.Is(err, aikey.ErrNoSecret) {
+			_ = pg.Close()
+			_ = redisClient.Close()
+			return nil, err
+		}
+		keyCipher = nil
+		logger.Warn("users cannot add their own AI key: set AI_KEY_ENCRYPTION_SECRET")
+	}
+	userModels := cfg.AIUserModels
+	if len(userModels) == 0 && strings.TrimSpace(cfg.AIModel) != "" {
+		userModels = []string{cfg.AIModel}
+	}
+	if cfg.AIProviderNormalized() == "noop" || !strings.Contains(strings.ToLower(cfg.AIBaseURL), "openrouter") {
+		userModels = nil // only OpenRouter keys are supported
+	}
+	aiKeys := aikey.NewService(postgres.NewAIKeyRepository(pg), keyCipher, aikey.NewOpenRouterVerifier(cfg.AIBaseURL), userModels)
+
 	// Final documents are HTML printed by Chromium: Gotenberg when configured, else a
 	// local Chrome/Edge; without either, a plain PDF.
 	var documentRenderer design.HTMLRenderer
@@ -216,6 +238,7 @@ func New(cfg config.Config) (*App, error) {
 		MaxBodyBytes:       cfg.HTTPMaxBodyBytes,
 		CORSAllowedOrigins: cfg.CORSAllowedOrigins,
 		StorageKeepAlive:   storageKeepAlive,
+		AIKeys:             aiKeys,
 	})
 
 	summary := cfg.SafeSummary()

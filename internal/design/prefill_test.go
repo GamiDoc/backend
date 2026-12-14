@@ -309,7 +309,7 @@ func runPrefillSync(t *testing.T, assistant ai.Assistant, states *memoryStates, 
 	runner := newPrefillRunner(NewPrefiller(assistant), service, locks)
 	o := owner{kind: "session", id: "s1", states: states}
 
-	prefill, ctx := runner.prepare(o)
+	prefill, ctx := runner.prepare(context.Background(), o)
 	initial.Prefill = prefill
 	if err := states.Save(context.Background(), o.id, initial); err != nil {
 		t.Fatal(err)
@@ -389,8 +389,8 @@ func TestReplacedJobStopsWriting(t *testing.T) {
 	runner := newPrefillRunner(NewPrefiller(&scriptedAssistant{}), NewService(), newOwnerLocks())
 	o := owner{kind: "session", id: "s1", states: states}
 
-	old, _ := runner.prepare(o)
-	current, _ := runner.prepare(o)
+	old, _ := runner.prepare(context.Background(), o)
+	current, _ := runner.prepare(context.Background(), o)
 	_ = states.Save(context.Background(), o.id, Status{Prefill: current})
 
 	if runner.update(o, old.JobID, func(status *Status) { status.Spark = "overwritten" }) {
@@ -476,7 +476,7 @@ func TestPrefillJobSingleModeUsesOneCall(t *testing.T) {
 	initial := NewInitialStatus()
 	initial.Spark = "walk"
 	initial.Sections = map[string]SectionState{"2": {Content: json.RawMessage(`{"Update frequency":"Weekly"}`)}}
-	prefill, ctx := runner.prepare(o)
+	prefill, ctx := runner.prepare(context.Background(), o)
 	initial.Prefill = prefill
 	_ = states.Save(context.Background(), o.id, initial)
 	runner.run(ctx, o, prefill.JobID, initial.Spark)
@@ -515,7 +515,7 @@ func TestSingleModeEmptyDraftIsRetriedThenFails(t *testing.T) {
 
 	initial := NewInitialStatus()
 	initial.Spark = "walk"
-	prefill, ctx := runner.prepare(o)
+	prefill, ctx := runner.prepare(context.Background(), o)
 	initial.Prefill = prefill
 	_ = states.Save(context.Background(), o.id, initial)
 	runner.run(ctx, o, prefill.JobID, initial.Spark)

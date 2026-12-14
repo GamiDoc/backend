@@ -89,6 +89,10 @@ type Config struct {
 	AIMaxTokens int
 	// AIPrefillMode: "sections" (one AI call per section) or "single" (one call in all).
 	AIPrefillMode string
+	// AIKeyEncryptionSecret encrypts the users' own AI keys (empty: users cannot add one).
+	AIKeyEncryptionSecret string
+	// AIUserModels: comma-separated models a user may pick for their own key (default AIModel).
+	AIUserModels []string
 }
 
 func Load() Config {
@@ -152,6 +156,8 @@ func Load() Config {
 		AIFallbackModels:               getEnvCSV("AI_FALLBACK_MODELS", nil),
 		AIMaxTokens:                    int(getEnvInt64("AI_MAX_TOKENS", 64000)),
 		AIPrefillMode:                  strings.ToLower(strings.TrimSpace(getEnv("AI_PREFILL_MODE", "sections"))),
+		AIKeyEncryptionSecret:          getEnv("AI_KEY_ENCRYPTION_SECRET", ""),
+		AIUserModels:                   getEnvCSV("AI_USER_MODELS", nil),
 	}
 }
 

@@ -111,7 +111,8 @@ func (h *Handler) fillEvaluation(w http.ResponseWriter, r *http.Request, o owner
 		return
 	}
 
-	ctx, cancel := context.WithTimeout(context.Background(), f.timeout)
+	// The job outlives the request but keeps its values (the user's own AI key).
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), f.timeout)
 	job := &wizard.AIFill{JobID: uuid.NewString(), State: wizard.AIFillRunning, StartedAt: time.Now().UTC()}
 	f.mu.Lock()
 	if previous, ok := f.running[o.id]; ok {
@@ -176,6 +177,9 @@ func (f *evaluationFiller) run(ctx context.Context, projectID, projectName strin
 		status = found.Wizard // keep the steps as they were
 		job.State = wizard.AIFillFailed
 		job.Error = "the AI could not fill in the evaluation"
+		if message := ai.OwnKeyMessage(err); message != "" {
+			job.Error = message
+		}
 	} else {
 		job.State = wizard.AIFillDone
 		job.Summary = strings.TrimSpace(answer.Summary)

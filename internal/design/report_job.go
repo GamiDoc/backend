@@ -6,6 +6,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/gamidoc/backend/internal/ai"
 	"github.com/google/uuid"
 )
 
@@ -55,9 +56,10 @@ func (r *reportRunner) isRunning(o owner, id string) bool {
 }
 
 // prepare registers a new job; call it with the owner lock held, then store the returned
-// state and start run.
-func (r *reportRunner) prepare(o owner, format string) (*ReportJobState, context.Context) {
-	ctx, cancel := context.WithTimeout(context.Background(), r.timeout)
+// state and start run. The job outlives the request but keeps its values (the user's own
+// AI key).
+func (r *reportRunner) prepare(parent context.Context, o owner, format string) (*ReportJobState, context.Context) {
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(parent), r.timeout)
 	id := uuid.NewString()
 	r.mu.Lock()
 	if previous, ok := r.running[ownerKey(o)]; ok {
@@ -100,6 +102,9 @@ func (r *reportRunner) run(ctx context.Context, o owner, job ReportJobState, sta
 	if err != nil {
 		current.ReportJob.State = PrefillStateFailed
 		current.ReportJob.Error = "the document could not be generated"
+		if message := ai.OwnKeyMessage(err); message != "" {
+			current.ReportJob.Error = message
+		}
 	} else {
 		current.ReportJob.State = PrefillStateDone
 		current.ReportJob.Report = &report

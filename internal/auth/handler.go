@@ -48,6 +48,7 @@ func (h *Handler) Routes() chi.Router {
 	r.Post("/reset-password", h.resetPassword)
 	r.With(appmiddleware.RequireAuth(h.tokenManager, h.blacklist)).Get("/me", h.me)
 	r.With(appmiddleware.RequireAuth(h.tokenManager, h.blacklist)).Delete("/me", h.deleteAccount)
+	r.With(appmiddleware.RequireAuth(h.tokenManager, h.blacklist)).Post("/me/password", h.changePassword)
 
 	return r
 }
@@ -341,4 +342,35 @@ func (h *Handler) deleteAccount(w http.ResponseWriter, r *http.Request) {
 	}
 	h.clearRefreshCookie(w)
 	response.WriteJSON(w, http.StatusOK, map[string]any{"status": "deleted"})
+}
+
+type changePasswordInput struct {
+	CurrentPassword string `json:"current_password"`
+	NewPassword     string `json:"new_password"`
+}
+
+// changePassword sets a new password for the logged-in user, who confirms the current one.
+func (h *Handler) changePassword(w http.ResponseWriter, r *http.Request) {
+	userID := appmiddleware.GetAuthUserID(r.Context())
+	var input changePasswordInput
+	if err := json.NewDecoder(r.Body).Decode(&input); err != nil {
+		response.WriteError(w, http.StatusBadRequest, "INVALID_INPUT", "Invalid request body", nil)
+		return
+	}
+	err := h.service.ChangePassword(r.Context(), userID, input.CurrentPassword, input.NewPassword)
+	switch {
+	case err == nil:
+		w.WriteHeader(http.StatusNoContent)
+	case errors.Is(err, ErrInvalidCredentials):
+		// 403, not 401: the client would take a 401 for an expired session.
+		response.WriteError(w, http.StatusForbidden, "WRONG_PASSWORD", "The current password is not correct", map[string]any{"field": "current_password"})
+	case errors.Is(err, ErrInvalidPassword):
+		response.WriteError(w, http.StatusBadRequest, "INVALID_PASSWORD", PasswordRulesText, map[string]any{"field": "new_password"})
+	case errors.Is(err, ErrSamePassword):
+		response.WriteError(w, http.StatusBadRequest, "SAME_PASSWORD", "The new password must be different from the current one", map[string]any{"field": "new_password"})
+	case errors.Is(err, user.ErrUserNotFound):
+		response.WriteError(w, http.StatusUnauthorized, "UNAUTHORIZED", "Unauthorized", nil)
+	default:
+		response.WriteError(w, http.StatusInternalServerError, "INTERNAL_SERVER_ERROR", "Internal server error", nil)
+	}
 }

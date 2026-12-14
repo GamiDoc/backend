@@ -137,6 +137,13 @@ func (e *truncatedError) Error() string {
 
 func (a *OpenAIAssistant) completeWithFormat(ctx context.Context, system string, user string, format *responseFormat) (string, error) {
 	models := []string{a.model}
+	// The user's own key is looked up once per answer (retries and fallbacks reuse it).
+	if credentials, ok := credentialsFrom(ctx); ok {
+		ctx = WithCredentials(ctx, credentials)
+		if credentials.Model != "" {
+			models[0] = credentials.Model
+		}
+	}
 	if a.isOpenRouter() {
 		models = append(models, a.fallbackModels...)
 	}
@@ -215,7 +222,12 @@ func (a *OpenAIAssistant) send(ctx context.Context, payload []byte) (string, boo
 		return "", false, err
 	}
 	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("Authorization", "Bearer "+a.apiKey)
+	apiKey := a.apiKey
+	credentials, ownKey := credentialsFrom(ctx)
+	if ownKey {
+		apiKey = credentials.APIKey
+	}
+	req.Header.Set("Authorization", "Bearer "+apiKey)
 	if a.isOpenRouter() {
 		req.Header.Set("X-Title", "GamiDoc") // app name in the OpenRouter dashboard
 	}
@@ -231,6 +243,14 @@ func (a *OpenAIAssistant) send(ctx context.Context, payload []byte) (string, boo
 
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 		detail, _ := io.ReadAll(io.LimitReader(resp.Body, 512))
+		if ownKey {
+			switch resp.StatusCode {
+			case http.StatusUnauthorized, http.StatusPaymentRequired, http.StatusForbidden:
+				return "", false, fmt.Errorf("%w (status %d)", ErrUserKeyRejected, resp.StatusCode)
+			case http.StatusTooManyRequests:
+				return "", true, fmt.Errorf("%w (status %d)", ErrUserKeyLimited, resp.StatusCode)
+			}
+		}
 		err := fmt.Errorf("ai provider returned status %d: %s", resp.StatusCode, strings.TrimSpace(string(detail)))
 		return "", retryableStatus(resp.StatusCode), err
 	}

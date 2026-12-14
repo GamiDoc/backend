@@ -236,7 +236,7 @@ func (h *Handler) saveSpark(w http.ResponseWriter, r *http.Request, o owner) {
 		ctx context.Context
 	}
 	if status.Spark != "" && ai.SupportsJSON(h.assistant) && h.service.HasEmptySection(status) {
-		prefill, ctx := h.prefill.prepare(o)
+		prefill, ctx := h.prefill.prepare(r.Context(), o)
 		status.Prefill = prefill
 		job.id, job.ctx = prefill.JobID, ctx
 	}
@@ -385,7 +385,7 @@ func (h *Handler) generatePDF(w http.ResponseWriter, r *http.Request, o owner) {
 		return
 	}
 
-	job, ctx := h.documents.prepare(o, input.Format)
+	job, ctx := h.documents.prepare(r.Context(), o, input.Format)
 	status.ReportJob = job
 	if err := o.states.Save(r.Context(), o.id, status); err != nil {
 		h.documents.release(o, job.JobID)
@@ -567,7 +567,7 @@ func (h *Handler) rewrite(w http.ResponseWriter, r *http.Request, o owner) {
 			response.WriteError(w, http.StatusBadRequest, "EMPTY_TEXT", "Text is required", nil)
 			return
 		}
-		response.WriteError(w, http.StatusBadGateway, "AI_PROVIDER_ERROR", "AI provider error", nil)
+		writeAIError(w, err)
 		return
 	}
 
@@ -596,7 +596,7 @@ func (h *Handler) chat(w http.ResponseWriter, r *http.Request, o owner) {
 		Name:   SectionName(input.SectionNumber),
 	}, input.Message)
 	if err != nil {
-		response.WriteError(w, http.StatusBadGateway, "AI_PROVIDER_ERROR", "AI provider error", nil)
+		writeAIError(w, err)
 		return
 	}
 
@@ -605,4 +605,13 @@ func (h *Handler) chat(w http.ResponseWriter, r *http.Request, o owner) {
 		"reply":         reply,
 		"faq":           SectionFAQ(input.SectionNumber),
 	})
+}
+
+// writeAIError answers a failed AI call; a problem with the user's own key is named.
+func writeAIError(w http.ResponseWriter, err error) {
+	if message := ai.OwnKeyMessage(err); message != "" {
+		response.WriteError(w, http.StatusBadGateway, "AI_OWN_KEY_ERROR", message, nil)
+		return
+	}
+	response.WriteError(w, http.StatusBadGateway, "AI_PROVIDER_ERROR", "AI provider error", nil)
 }
