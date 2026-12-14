@@ -3,6 +3,7 @@ package auth
 import (
 	"context"
 	"errors"
+	"time"
 
 	"golang.org/x/crypto/bcrypt"
 )
@@ -10,8 +11,9 @@ import (
 // ErrSamePassword: the new password is the one already in use.
 var ErrSamePassword = errors.New("the new password is the same as the current one")
 
-// ChangePassword sets a new password for the logged-in user after checking the current one.
-func (s *Service) ChangePassword(ctx context.Context, userID, current, next string) error {
+// ChangePassword sets a new password for the logged-in user after checking the current one,
+// and ends their other sessions (keepRefresh is the refresh token of this one).
+func (s *Service) ChangePassword(ctx context.Context, userID, current, next, keepRefresh string) error {
 	found, err := s.users.FindByID(ctx, userID)
 	if err != nil {
 		return err
@@ -29,5 +31,23 @@ func (s *Service) ChangePassword(ctx context.Context, userID, current, next stri
 	if err != nil {
 		return err
 	}
-	return s.users.UpdatePassword(ctx, userID, string(hashed))
+	if err := s.users.UpdatePassword(ctx, userID, string(hashed)); err != nil {
+		return err
+	}
+	return s.EndSessions(ctx, userID, keepRefresh)
+}
+
+// EndSessions logs the user out everywhere except the session of keepRefresh ("" ends
+// all): the other refresh tokens are deleted and every access token issued until now is
+// refused. The kept session gets a new access token through its refresh token.
+func (s *Service) EndSessions(ctx context.Context, userID, keepRefresh string) error {
+	if s.refreshStore != nil {
+		if err := s.refreshStore.RevokeAllForUser(ctx, userID, keepRefresh); err != nil {
+			return err
+		}
+	}
+	if s.blacklist != nil && s.tokens != nil {
+		return s.blacklist.RevokeIssuedBefore(ctx, userID, time.Now(), s.tokens.ExpiresIn())
+	}
+	return nil
 }

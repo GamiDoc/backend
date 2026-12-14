@@ -207,3 +207,28 @@ func TestOpenRouterVerifier(t *testing.T) {
 		t.Fatalf("wrong key: %v", err)
 	}
 }
+
+type countingVerifier struct{ calls int }
+
+func (c *countingVerifier) Verify(context.Context, string) (Usage, error) {
+	c.calls++
+	return Usage{FreeRequests: &FreeRequests{Used: 10, Limit: 1000, Remaining: 990}}, nil
+}
+
+func TestSharedUsage(t *testing.T) {
+	verifier := &countingVerifier{}
+	service, _ := newTestService(t, verifier)
+	if _, err := service.SharedUsage(context.Background()); !errors.Is(err, ErrNoSharedKey) {
+		t.Fatalf("without a shared key: %v", err)
+	}
+	service.WithSharedKey("sk-or-v1-server")
+	for i := 0; i < 3; i++ {
+		usage, err := service.SharedUsage(context.Background())
+		if err != nil || usage.FreeRequests.Limit != 1000 {
+			t.Fatalf("usage: %+v %v", usage, err)
+		}
+	}
+	if verifier.calls != 1 {
+		t.Fatalf("the provider was asked %d times, want 1 (cached)", verifier.calls)
+	}
+}

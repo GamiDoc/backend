@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"net/http"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/gamidoc/backend/internal/ai"
@@ -20,6 +21,7 @@ var (
 	ErrModelInvalid = errors.New("model not available")
 	ErrCheckFailed  = errors.New("the key could not be checked")
 	ErrUnreadable   = errors.New("the stored key cannot be decrypted")
+	ErrNoSharedKey  = errors.New("the server key cannot be checked")
 )
 
 // Usage is what the provider reports about a key: its free-model requests of the current
@@ -47,6 +49,7 @@ type Service struct {
 	cipher   *Cipher // nil: user keys disabled
 	verifier Verifier
 	models   []string
+	shared   *sharedKey
 	logger   *slog.Logger
 }
 
@@ -161,6 +164,44 @@ func (s *Service) Update(ctx context.Context, userID string, paused *bool, model
 
 func (s *Service) Delete(ctx context.Context, userID string) error {
 	return s.repo.Delete(ctx, userID)
+}
+
+// sharedUsageTTL: the server key usage is asked to the provider at most once a minute,
+// whatever the number of users looking at it.
+const sharedUsageTTL = time.Minute
+
+// sharedKey is the server's own key, whose usage every user may see.
+type sharedKey struct {
+	apiKey  string
+	mu      sync.Mutex
+	usage   Usage
+	checked time.Time
+}
+
+// WithSharedKey lets Service report the usage of the server's own OpenRouter key.
+func (s *Service) WithSharedKey(apiKey string) *Service {
+	if apiKey = strings.TrimSpace(apiKey); apiKey != "" {
+		s.shared = &sharedKey{apiKey: apiKey}
+	}
+	return s
+}
+
+// SharedUsage is the usage of the server key, shared by the users without their own key.
+func (s *Service) SharedUsage(ctx context.Context) (Usage, error) {
+	if s.shared == nil || len(s.models) == 0 {
+		return Usage{}, ErrNoSharedKey
+	}
+	s.shared.mu.Lock()
+	defer s.shared.mu.Unlock()
+	if !s.shared.checked.IsZero() && time.Since(s.shared.checked) < sharedUsageTTL {
+		return s.shared.usage, nil
+	}
+	usage, err := s.verifier.Verify(ctx, s.shared.apiKey)
+	if err != nil {
+		return Usage{}, err
+	}
+	s.shared.usage, s.shared.checked = usage, time.Now()
+	return usage, nil
 }
 
 // Usage asks the provider about the user's saved key (also when paused).

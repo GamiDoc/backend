@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/gamidoc/backend/internal/http/response"
 	"github.com/gamidoc/backend/internal/token"
@@ -42,9 +43,13 @@ func RequireAuth(manager *token.Manager, blacklists ...*token.Blacklist) func(ht
 				return
 			}
 
-			// Check jti blacklist
+			// Check the jti blacklist and the user's "sessions ended" cutoff
 			if blacklist != nil && claims.ID != "" {
-				revoked, err := blacklist.IsBlacklisted(r.Context(), claims.ID)
+				var issuedAt time.Time
+				if claims.IssuedAt != nil {
+					issuedAt = claims.IssuedAt.Time
+				}
+				revoked, err := blacklist.IsRevoked(r.Context(), claims.ID, claims.UserID, issuedAt)
 				if err == nil && revoked {
 					response.WriteError(w, http.StatusUnauthorized, "UNAUTHORIZED", "Token has been revoked", nil)
 					return

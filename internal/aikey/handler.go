@@ -13,7 +13,7 @@ import (
 )
 
 /* The user's own OpenRouter key (/api/v1/account/ai-key, logged-in users only):
-   GET status · GET /usage (asks OpenRouter) · PUT {key, model} save ·
+   GET status · GET /usage (asks OpenRouter) · GET /shared-usage (the server key) · PUT {key, model} save ·
    PATCH {paused?, model?} · DELETE remove.
    The key travels only in the PUT body; no response ever contains it. */
 
@@ -30,6 +30,7 @@ func (h *Handler) Routes() chi.Router {
 	r := chi.NewRouter()
 	r.Get("/", h.get)
 	r.Get("/usage", h.usage)
+	r.Get("/shared-usage", h.sharedUsage)
 	r.Put("/", h.save)
 	r.Patch("/", h.update)
 	r.Delete("/", h.delete)
@@ -52,6 +53,19 @@ func (h *Handler) usage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	response.WriteJSON(w, http.StatusOK, usage)
+}
+
+func (h *Handler) sharedUsage(w http.ResponseWriter, r *http.Request) {
+	usage, err := h.service.SharedUsage(r.Context())
+	switch {
+	case err == nil:
+		response.WriteJSON(w, http.StatusOK, usage)
+	case errors.Is(err, ErrNoSharedKey):
+		response.WriteError(w, http.StatusNotFound, "NO_SHARED_KEY", "The server key usage is not available", nil)
+	default:
+		// The server key itself is never described: only that the check failed.
+		response.WriteError(w, http.StatusBadGateway, "KEY_CHECK_FAILED", "OpenRouter could not be asked about the GamiDoc key", nil)
+	}
 }
 
 type saveInput struct {

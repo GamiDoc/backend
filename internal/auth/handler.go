@@ -49,6 +49,7 @@ func (h *Handler) Routes() chi.Router {
 	r.With(appmiddleware.RequireAuth(h.tokenManager, h.blacklist)).Get("/me", h.me)
 	r.With(appmiddleware.RequireAuth(h.tokenManager, h.blacklist)).Delete("/me", h.deleteAccount)
 	r.With(appmiddleware.RequireAuth(h.tokenManager, h.blacklist)).Post("/me/password", h.changePassword)
+	r.With(appmiddleware.RequireAuth(h.tokenManager, h.blacklist)).Post("/me/sessions/end-others", h.endOtherSessions)
 
 	return r
 }
@@ -357,7 +358,7 @@ func (h *Handler) changePassword(w http.ResponseWriter, r *http.Request) {
 		response.WriteError(w, http.StatusBadRequest, "INVALID_INPUT", "Invalid request body", nil)
 		return
 	}
-	err := h.service.ChangePassword(r.Context(), userID, input.CurrentPassword, input.NewPassword)
+	err := h.service.ChangePassword(r.Context(), userID, input.CurrentPassword, input.NewPassword, refreshCookieValue(r))
 	switch {
 	case err == nil:
 		w.WriteHeader(http.StatusNoContent)
@@ -373,4 +374,20 @@ func (h *Handler) changePassword(w http.ResponseWriter, r *http.Request) {
 	default:
 		response.WriteError(w, http.StatusInternalServerError, "INTERNAL_SERVER_ERROR", "Internal server error", nil)
 	}
+}
+
+// endOtherSessions logs the user out of every other device and browser.
+func (h *Handler) endOtherSessions(w http.ResponseWriter, r *http.Request) {
+	if err := h.service.EndSessions(r.Context(), appmiddleware.GetAuthUserID(r.Context()), refreshCookieValue(r)); err != nil {
+		response.WriteError(w, http.StatusInternalServerError, "INTERNAL_SERVER_ERROR", "Internal server error", nil)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func refreshCookieValue(r *http.Request) string {
+	if cookie, err := r.Cookie(refreshCookieName); err == nil {
+		return cookie.Value
+	}
+	return ""
 }

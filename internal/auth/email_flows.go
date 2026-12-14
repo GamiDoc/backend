@@ -162,6 +162,10 @@ func (s *Service) ResetPassword(ctx context.Context, tokenStr, password string) 
 	if err := s.users.MarkEmailVerified(ctx, userID); err != nil {
 		return AuthResult{}, err
 	}
+	// A reset password ends every open session (someone else may be using the old one).
+	if err := s.EndSessions(ctx, userID, ""); err != nil {
+		return AuthResult{}, err
+	}
 	updated, err := s.users.FindByID(ctx, userID)
 	if err != nil {
 		return AuthResult{}, err

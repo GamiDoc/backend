@@ -183,7 +183,7 @@ func New(cfg config.Config) (*App, error) {
 	if cfg.AIProviderNormalized() == "noop" || !strings.Contains(strings.ToLower(cfg.AIBaseURL), "openrouter") {
 		userModels = nil // only OpenRouter keys are supported
 	}
-	aiKeys := aikey.NewService(postgres.NewAIKeyRepository(pg), keyCipher, aikey.NewOpenRouterVerifier(cfg.AIBaseURL), userModels)
+	aiKeys := aikey.NewService(postgres.NewAIKeyRepository(pg), keyCipher, aikey.NewOpenRouterVerifier(cfg.AIBaseURL), userModels).WithSharedKey(cfg.AIAPIKey)
 
 	// Final documents are HTML printed by Chromium: Gotenberg when configured, else a
 	// local Chrome/Edge; without either, a plain PDF.
